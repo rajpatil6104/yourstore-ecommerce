@@ -5,7 +5,7 @@ import { DashboardShell, Stat, btnPrimary } from "@/components/dashboard";
 import { Field, inputCls } from "@/components/ui";
 import { inr } from "@/lib/types";
 export default function Page() {
-  const { state, setState, dataSourceDetail } = useStore();
+  const { state, setState, dataSourceDetail, supabaseOn } = useStore();
   const [form, setForm] = useState(state.settings);
   const [msg, setMsg] = useState("");
   const codTotal = state.orders.filter((o) => o.payment === "Cash on Delivery").reduce((a, o) => a + o.total, 0);
@@ -32,7 +32,7 @@ export default function Page() {
         <p className="mt-4 text-sm text-muted">Database: {dataSourceDetail}</p>
       </section>
       <div className="space-y-4">
-        <Stat label="UPI COLLECTIONS (DEMO ORDERS)" value={inr(upiTotal)} sub="Razorpay connects in Phase 2" />
+        <Stat label={supabaseOn ? "UPI COLLECTIONS" : "UPI COLLECTIONS (DEMO ORDERS)"} value={inr(upiTotal)} sub="Razorpay connects in Phase 2" />
         <Stat label="COD COLLECTIONS" value={inr(codTotal)} sub="Collect on delivery" color="#F59E0B" />
         <Stat label="PENDING SETTLEMENT" value="—" sub="Available after payment gateway setup" color="#DC2626" />
       </div>

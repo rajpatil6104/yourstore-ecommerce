@@ -2,7 +2,7 @@ export interface Category { id: string; name: string; slug: string; parentId: st
 export interface Product { id: string; name: string; slug: string; categoryId: string; price: number; mrp: number; stock: number; sku: string; image: string; rating: number; ratingsCount: number; description: string; status: "live" | "draft"; deal: boolean; bestseller: boolean; }
 export interface CartItem { productId: string; qty: number; }
 export interface OrderItem { productId: string; name: string; price: number; qty: number; image: string; }
-export interface Order { id: string; date: string; customer: string; mobile: string; address: string; city: string; pin: string; items: OrderItem[]; subtotal: number; delivery: number; discount: number; total: number; payment: string; status: "New" | "Packed" | "Shipped" | "Delivered" | "Cancelled"; }
+export interface Order { id: string; dbId?: string; customerId?: string | null; ownerEmail?: string | null; date: string; customer: string; mobile: string; address: string; city: string; pin: string; items: OrderItem[]; subtotal: number; delivery: number; discount: number; total: number; payment: string; status: "New" | "Packed" | "Shipped" | "Delivered" | "Cancelled"; }
 export interface Banner { id: string; title: string; subtitle: string; image: string; live: boolean; }
 export interface Coupon { id: string; code: string; percent: number; active: boolean; }
 export interface Settings { storeName: string; supportEmail: string; supportPhone: string; freeDeliveryAbove: number; deliveryCharge: number; codEnabled: boolean; upiEnabled: boolean; }

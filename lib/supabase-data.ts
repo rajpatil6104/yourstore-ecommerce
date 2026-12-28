@@ -14,10 +14,14 @@ import type { Banner, Category, Coupon, Order, Product, Settings, StoreState } f
  * role admin/seller; anonymous/customer writes are rejected and reported
  * honestly (local-only). RLS policies are NOT weakened for this.
  *
- * Orders: guest COD checkout inserts into orders + order_items with
- * customer_id = null (allowed by the "create orders" policy). The order id
- * UUID is generated client-side so no SELECT-back is needed (guest rows are
- * not readable under RLS, so a returning representation would fail).
+ * Orders: COD checkout inserts into orders + order_items with
+ * customer_id = the signed-in user's uid (guest checkout stays null, allowed
+ * by the "create orders" policy). The order id UUID is generated client-side
+ * so no SELECT-back is needed (guest rows are not readable under RLS, so a
+ * returning representation would fail). Reads are scoped per user: customers
+ * fetch only customer_id = their uid, admin/seller fetch all; RLS
+ * ("read own orders": customer_id = auth.uid() or is_admin()) enforces the
+ * same boundary in the database.
  */
 
 export type DataSource = "supabase" | "demo-fallback" | "demo-local";
@@ -113,7 +117,7 @@ export async function insertOrderToSupabase(order: Order): Promise<{ ok: boolean
     const { error } = await sb.from("orders").insert({
       id: orderUuid,
       order_number: order.id,
-      customer_id: null,
+      customer_id: order.customerId ?? null,
       customer_name: order.customer, mobile: order.mobile,
       address: order.address, city: order.city, pin: order.pin,
       subtotal: order.subtotal, delivery: order.delivery, discount: order.discount, total: order.total,
@@ -233,16 +237,6 @@ export async function syncCatalogueDiff(prev: StoreState, next: StoreState, auth
     }).eq("id", 1));
   }
 
-  // Order status changes only (new orders are inserted by checkout itself)
-  const prevOrders = new Map(prev.orders.map((o) => [o.id, o]));
-  for (const o of next.orders) {
-    const before = prevOrders.get(o.id);
-    if (before && before.status !== o.status) {
-      labels.push(`order ${o.id} status`);
-      ops.push(sb.from("orders").update({ status: o.status }).eq("order_number", o.id));
-    }
-  }
-
   if (!ops.length) return null;
   try {
     const results = await Promise.all(ops);
@@ -260,5 +254,61 @@ export async function syncCatalogueDiff(prev: StoreState, next: StoreState, auth
     };
   } catch (e) {
     return { ok: false, message: `Change saved on this device only — Supabase write failed (${e instanceof Error ? e.message : "network error"}).` };
+  }
+}
+
+const ORDER_STATUSES: Order["status"][] = ["New", "Packed", "Shipped", "Delivered", "Cancelled"];
+
+/**
+ * Fetch orders from Supabase, scoped to the signed-in user.
+ * scope "own" filters customer_id = uid (customers see only their orders);
+ * scope "all" is for admin/seller. RLS enforces the same boundary, the
+ * explicit filter is belt-and-braces. Never throws.
+ */
+export async function fetchOrders(scope: "own" | "all", uid: string): Promise<{ orders: Order[]; error?: string }> {
+  const sb = getSupabase();
+  if (!sb) return { orders: [], error: "Supabase is not configured." };
+  try {
+    let q = sb.from("orders").select("*").order("created_at", { ascending: false });
+    if (scope === "own") q = q.eq("customer_id", uid);
+    const { data: rows, error } = await q;
+    if (error) return { orders: [], error: error.message };
+    if (!rows?.length) return { orders: [] };
+    const { data: items, error: itemsError } = await sb.from("order_items")
+      .select("*").in("order_id", rows.map((r) => r.id));
+    if (itemsError) return { orders: [], error: itemsError.message };
+    const itemsByOrder = new Map<string, Order["items"]>();
+    for (const i of items ?? []) {
+      const list = itemsByOrder.get(i.order_id) ?? [];
+      list.push({ productId: i.product_id ?? "", name: i.name, price: num(i.price), qty: num(i.qty, 1), image: i.image_url || FALLBACK_IMAGE });
+      itemsByOrder.set(i.order_id, list);
+    }
+    return {
+      orders: rows.map((r): Order => ({
+        id: r.order_number, dbId: r.id, customerId: r.customer_id ?? null,
+        date: String(r.created_at ?? "").slice(0, 10),
+        customer: r.customer_name, mobile: r.mobile, address: r.address, city: r.city, pin: r.pin,
+        items: itemsByOrder.get(r.id) ?? [],
+        subtotal: num(r.subtotal), delivery: num(r.delivery), discount: num(r.discount), total: num(r.total),
+        payment: r.payment_method,
+        status: ORDER_STATUSES.includes(r.status) ? r.status : "New",
+      })),
+    };
+  } catch (e) {
+    return { orders: [], error: e instanceof Error ? e.message : "network error" };
+  }
+}
+
+/** Admin/seller order-status update. RLS allows only admin/seller. Never throws. */
+export async function updateOrderStatus(order: Order, status: Order["status"]): Promise<{ ok: boolean; message: string }> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: "Supabase is not configured — status changed on this device only." };
+  try {
+    const q = sb.from("orders").update({ status });
+    const { error } = order.dbId ? await q.eq("id", order.dbId) : await q.eq("order_number", order.id);
+    if (error) return { ok: false, message: `Supabase rejected the status change for order ${order.id}: ${error.message}` };
+    return { ok: true, message: `Saved to Supabase: order ${order.id} is now "${status}".` };
+  } catch (e) {
+    return { ok: false, message: `Status change failed (${e instanceof Error ? e.message : "network error"}).` };
   }
 }

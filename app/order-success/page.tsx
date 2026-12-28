@@ -7,8 +7,11 @@ import { Shell } from "@/components/ui";
 import { inr } from "@/lib/types";
 function Inner() {
   const id = useSearchParams().get("id");
-  const { state } = useStore();
-  const order = state.orders.find((o) => o.id === id) || state.orders[0];
+  const { state, supabaseOn, localOrders } = useStore();
+  // Never fall back to some other order in Supabase mode.
+  const order = state.orders.find((o) => o.id === id)
+    || localOrders.find((o) => o.id === id)
+    || (supabaseOn ? undefined : state.orders[0]);
   const [sync, setSync] = useState<{ ok: boolean; message: string } | null>(null);
   useEffect(() => {
     try {

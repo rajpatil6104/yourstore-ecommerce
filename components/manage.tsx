@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
+import { updateOrderStatus } from "@/lib/supabase-data";
 import { tableWrap, th, td, btnAccent, btnGhost, btnPrimary } from "@/components/dashboard";
 import { Field, inputCls } from "@/components/ui";
 import { inr, slugify, type Order, type Product } from "@/lib/types";
@@ -78,12 +79,28 @@ export function ProductManager({ showAddForm = true }: { showAddForm?: boolean }
 }
 
 export function OrdersManager() {
-  const { state, setState } = useStore();
+  const { state, setState, supabaseOn, ordersLoading, ordersError, refreshOrders } = useStore();
   const [filter, setFilter] = useState("All");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const changeStatus = async (order: Order, status: Order["status"]) => {
+    const prev = order.status;
+    setState((s) => ({ ...s, orders: s.orders.map((x) => x.id === order.id ? { ...x, status } : x) }));
+    if (!supabaseOn) { setMsg({ ok: true, text: `Demo mode: order ${order.id} is now "${status}" on this device.` }); return; }
+    const res = await updateOrderStatus(order, status);
+    if (!res.ok) {
+      setState((s) => ({ ...s, orders: s.orders.map((x) => x.id === order.id ? { ...x, status: prev } : x) }));
+    }
+    setMsg({ ok: res.ok, text: res.message });
+  };
   const statuses: Order["status"][] = ["New", "Packed", "Shipped", "Delivered", "Cancelled"];
   const list = state.orders.filter((o) => filter === "All" || o.status === filter);
   return <div>
+    {supabaseOn && <p className="mb-4 text-sm text-muted">Showing all orders from the Supabase database.</p>}
+    {!supabaseOn && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900">Demo mode — sample demo orders on this device.</p>}
+    {ordersError && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-offer">{ordersError} <button onClick={() => void refreshOrders()} className="font-bold underline">Retry</button></p>}
+    {msg && <p className={`mb-4 rounded-xl p-3 text-sm font-medium ${msg.ok ? "bg-green-50 text-green-900" : "bg-red-50 text-offer"}`}>{msg.text}</p>}
+    {supabaseOn && ordersLoading && state.orders.length === 0 && <p className="mb-4 rounded-2xl bg-white p-8 text-center shadow-sm">Loading orders from Supabase…</p>}
     <div className="mb-4 flex flex-wrap gap-2">
       {["All", ...statuses].map((s) => <button key={s} onClick={() => setFilter(s)}
         className={`rounded-full px-4 py-2 text-sm font-semibold ${filter === s ? "bg-primary text-white" : "bg-white"}`}>{s}{s !== "All" ? ` (${state.orders.filter((o) => o.status === s).length})` : ""}</button>)}
@@ -94,17 +111,17 @@ export function OrdersManager() {
         <tr key={o.id}>
           <td className={`${td} font-bold`}>#{o.id}</td><td className={td}>{o.date}</td><td className={td}>{o.customer}</td>
           <td className={td}>{inr(o.total)}</td><td className={td}>{o.payment}</td>
-          <td className={td}><select value={o.status} onChange={(e) => setState((s) => ({ ...s, orders: s.orders.map((x) => x.id === o.id ? { ...x, status: e.target.value as Order["status"] } : x) }))}
+          <td className={td}><select value={o.status} onChange={(e) => void changeStatus(o, e.target.value as Order["status"])}
             className="rounded-lg border border-line px-2 py-1.5 font-semibold">{statuses.map((s) => <option key={s}>{s}</option>)}</select></td>
           <td className={td}><button className="font-semibold text-primary" onClick={() => setOpenId(openId === o.id ? null : o.id)}>{openId === o.id ? "Hide" : "View"}</button></td>
         </tr>
         {openId === o.id && <tr key={o.id + "-d"}><td colSpan={7} className="border-t border-line bg-pagebg px-4 py-4 text-sm">
           <p><b>Deliver to:</b> {o.customer}, {o.address}, {o.city} {o.pin} • {o.mobile}</p>
-          {o.items.map((i) => <p key={i.productId} className="mt-1">{i.name} × {i.qty} — {inr(i.price * i.qty)}</p>)}
+          {o.items.map((i, idx) => <p key={idx} className="mt-1">{i.name} × {i.qty} — {inr(i.price * i.qty)}</p>)}
           <p className="mt-1 text-muted">Subtotal {inr(o.subtotal)} • Delivery {o.delivery === 0 ? "FREE" : inr(o.delivery)} • Discount {inr(o.discount)} • <b className="text-ink">Total {inr(o.total)}</b></p>
         </td></tr>}
       </>)}</tbody></table></div>
-    {list.length === 0 && <p className="mt-4 rounded-2xl bg-white p-8 text-center shadow-sm">No orders with this status.</p>}
+    {list.length === 0 && !ordersLoading && <p className="mt-4 rounded-2xl bg-white p-8 text-center shadow-sm">{supabaseOn && state.orders.length === 0 ? "No orders in the database yet." : "No orders with this status."}</p>}
   </div>;
 }
 export { btnPrimary };

@@ -47,6 +47,9 @@ export const seedState: StoreState = {
   settings: { storeName: "YourStore", supportEmail: "support@yourstore.in", supportPhone: "+91 XXXXX XXXXX", freeDeliveryAbove: 499, deliveryCharge: 49, codEnabled: true, upiEnabled: true },
   user: null,
 };
+/** Seed demo order ids — purged from localStorage when Supabase is configured
+ * so demo orders never appear in a real account or the admin panel. */
+export const SEED_ORDER_IDS = seedState.orders.map((o) => o.id);
 export const demoCustomers = [
   { name: "Demo Customer A", mobile: "98XXXXXX01", orders: 12, spent: 14280, last: "27 Dec 2026" },
   { name: "Demo Customer B", mobile: "98XXXXXX02", orders: 5, spent: 6450, last: "26 Dec 2026" },

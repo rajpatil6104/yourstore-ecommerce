@@ -1,4 +1,4 @@
-# YourStore — Single-Seller E-Commerce (Phase 3: Supabase Auth admin login)
+# YourStore — Single-Seller E-Commerce (Phase 4: per-user orders)
 
 Professional Amazon/Flipkart-style store for a real business, built from the Figma
 **Theme A — Trust Commerce** design. Brand name "YourStore" is a placeholder —
@@ -19,8 +19,23 @@ final name/logo are not decided yet. All products, prices and reviews are **demo
   Auth (email + password, register + sign in); /admin and /seller require
   a signed-in admin/seller role when Supabase is configured (demo mode
   without env vars stays open and labelled). COD checkout
-  also inserts the order + items into Supabase (guest, `customer_id` null)
-  and reports the result on the order-success page. Admin/seller catalogue
+  inserts the order + items into Supabase with `customer_id` = the
+  signed-in user's uid (guest checkout stays null) and reports the result
+  on the order-success page.
+- **Orders are per-user (Phase 4)**: My Account loads orders from Supabase
+  filtered to the signed-in account (`customer_id` = uid; RLS enforces
+  the same), so each account sees only its own orders — demo/seed orders
+  never appear in a real account or in Admin/Seller, which load all
+  database orders (status changes save to Supabase). Database orders are
+  never stored in localStorage, so switching accounts in one browser
+  cannot leak the previous account's orders. Orders placed on a device
+  keep an owner-stamped on-device copy (shown only to that account) in
+  case the database insert failed. Pre-existing on-device orders from
+  before this fix have no owner stamp: they are kept on the device but
+  hidden in Supabase mode (visible only in demo mode). Guest orders are
+  not attached to any account — sign in before checkout to track an
+  order in My Orders. Cart/wishlist are still per-device, not per-account
+  (known limitation). Admin/seller catalogue
   edits save to Supabase when signed in as admin/seller; otherwise RLS
   rejects them and the UI says the change is local-only (and why).
   The site still runs fully **without** Supabase keys in demo/local mode.
@@ -117,7 +132,7 @@ automatically and cannot open /admin or /seller.
 
 ## Demo / placeholder — replace before launch
 - Brand name "YourStore", logo, support email/phone
-- 12 demo products, prices, ratings, reviews, customers, sales charts
+- 12 demo products, prices, ratings, reviews (demo customers/orders/charts appear only in demo mode without Supabase env vars)
 - Product photos are stock demo images in `public/images/`
 - Order IDs, delivery promise ("Tomorrow") and PIN check are demo logic
 

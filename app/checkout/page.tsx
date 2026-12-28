@@ -8,7 +8,7 @@ import type { Order } from "@/lib/types";
 import { Shell, Field, inputCls } from "@/components/ui";
 import { inr } from "@/lib/types";
 function CheckoutInner() {
-  const { state, setState } = useStore();
+  const { state, setState, supabaseOn, authUser, addLocalOrder, refreshOrders } = useStore();
   const router = useRouter();
   const coupon = useSearchParams().get("coupon") || "";
   const t = cartTotals(state, coupon);
@@ -26,16 +26,20 @@ function CheckoutInner() {
     if (payment !== "Cash on Delivery") return setError("Online payment gateway (Razorpay) will be connected in Phase 2 — please choose Cash on Delivery to place this order now. No payment has been taken.");
     const id = "YS" + Math.floor(10000 + Math.random() * 89999);
     const items = state.cart.map((c) => { const p = state.products.find((x) => x.id === c.productId)!; return { productId: p.id, name: p.name, price: p.price, qty: c.qty, image: p.image }; });
-    const order: Order = { id, date: new Date().toISOString().slice(0, 10), customer: form.name, mobile: form.mobile, address: form.address, city: form.city, pin: form.pin, items, subtotal: t.subtotal, delivery: t.delivery, discount: t.discount, total: t.total, payment, status: "New" };
+    const order: Order = { id, customerId: authUser?.id ?? null, ownerEmail: authUser?.email ?? null, date: new Date().toISOString().slice(0, 10), customer: form.name, mobile: form.mobile, address: form.address, city: form.city, pin: form.pin, items, subtotal: t.subtotal, delivery: t.delivery, discount: t.discount, total: t.total, payment, status: "New" };
     setState((s) => ({
       ...s, cart: [],
       products: s.products.map((p) => { const it = items.find((i) => i.productId === p.id); return it ? { ...p, stock: Math.max(0, p.stock - it.qty) } : p; }),
-      orders: [order, ...s.orders],
+      // Demo mode keeps orders in local state; Supabase mode orders live in
+      // the DB scoped per user (state.orders is refetched, never local).
+      orders: supabaseOn ? s.orders : [order, ...s.orders],
     }));
-    // Also save to Supabase (guest COD, customer_id null). The local order
-    // above stands either way; the result is shown honestly on the success page.
+    if (supabaseOn) addLocalOrder(order); // owner-stamped on-device copy
+    // Save to Supabase with customer_id = signed-in uid (guest = null).
+    // The result is shown honestly on the success page.
     setPlacing(true);
     const res = await insertOrderToSupabase(order);
+    if (res.ok && authUser) await refreshOrders();
     try { sessionStorage.setItem(`yourstore-order-sync-${id}`, JSON.stringify(res)); } catch { /* ignore */ }
     (res.ok ? console.info : console.warn)("[YourStore order]", res.message);
     router.push(`/order-success?id=${id}`);
@@ -72,6 +76,7 @@ function CheckoutInner() {
               </label>))}
           </div>
           <p className="mt-3 text-sm text-muted">Online payments (UPI/cards) will be connected via Razorpay in Phase 2. COD orders can be placed now.</p>
+          {supabaseOn && !authUser && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900">You are ordering as guest — this order won&apos;t appear in any account&apos;s My Orders. <Link href="/login?next=/checkout" className="font-bold underline">Sign in first</Link> to track it in your account.</p>}
         </section>
       </div>
       <aside className="rounded-2xl border border-line bg-white p-6 shadow-sm">
