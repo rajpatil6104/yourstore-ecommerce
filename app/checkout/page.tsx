@@ -69,11 +69,13 @@ function CheckoutInner() {
         <section className="rounded-2xl border border-line bg-white p-6 shadow-sm">
           <h2 className="text-lg font-extrabold">Payment Method</h2>
           <div className="mt-4 space-y-3">
-            {methods.map(([value, label]) => (
-              <label key={value} className={`flex cursor-pointer items-center gap-3 rounded-xl border-[1.5px] p-4 ${payment === value ? "border-primary bg-soft font-bold" : "border-line"}`}>
-                <input type="radio" name="payment" checked={payment === value} onChange={() => setPayment(value)} />{label}
-                {value === "Cash on Delivery" && <span className="ml-auto rounded-md bg-success px-2 py-1 text-xs font-bold text-white">Available now</span>}
-              </label>))}
+            {methods.map(([value, label]) => { const disabled = value !== "Cash on Delivery"; return (
+              <label key={value} aria-disabled={disabled} className={`flex items-center gap-3 rounded-xl border-[1.5px] p-4 ${disabled ? "cursor-not-allowed border-line bg-gray-50 text-muted opacity-70" : payment === value ? "cursor-pointer border-primary bg-soft font-bold" : "cursor-pointer border-line"}`}>
+                <input type="radio" name="payment" disabled={disabled} checked={payment === value} onChange={() => setPayment(value)} />{label}
+                {value === "Cash on Delivery"
+                  ? <span className="ml-auto shrink-0 rounded-md bg-success px-2 py-1 text-xs font-bold text-white">Available now</span>
+                  : <span className="ml-auto shrink-0 rounded-md bg-gray-200 px-2 py-1 text-xs font-bold text-muted">Coming soon</span>}
+              </label>); })}
           </div>
           <p className="mt-3 text-sm text-muted">Online payments (UPI/cards) will be connected via Razorpay in Phase 2. COD orders can be placed now.</p>
           {supabaseOn && !authUser && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900">You are ordering as guest — this order won&apos;t appear in any account&apos;s My Orders. <Link href="/login?next=/checkout" className="font-bold underline">Sign in first</Link> to track it in your account.</p>}

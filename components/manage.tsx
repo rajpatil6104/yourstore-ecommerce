@@ -38,7 +38,7 @@ export function ProductManager({ showAddForm = true }: { showAddForm?: boolean }
         <div className={tableWrap}><table className="w-full">
           <thead><tr><th className={th}>Product</th><th className={th}>Category</th><th className={th}>Price</th><th className={th}>Stock</th><th className={th}>Status</th><th className={th}>Actions</th></tr></thead>
           <tbody>{list.map((p) => <tr key={p.id}>
-            <td className={td}><span className="flex items-center gap-3"><img src={p.image} alt="" className="h-11 w-11 rounded-lg object-cover" /><span><b>{p.name}</b><br /><span className="text-muted">{p.sku}</span></span></span></td>
+            <td className={td}><span className="flex items-center gap-3"><img loading="lazy" decoding="async" src={p.image} alt="" className="h-11 w-11 rounded-lg object-cover" /><span><b>{p.name}</b><br /><span className="text-muted">{p.sku}</span></span></span></td>
             <td className={td}>{state.categories.find((c) => c.id === p.categoryId)?.name || "—"}</td>
             <td className={td}>{inr(p.price)}</td>
             <td className={`${td} ${p.stock === 0 ? "font-bold text-offer" : p.stock <= 15 ? "font-bold text-accent" : ""}`}>{p.stock}</td>
@@ -65,7 +65,7 @@ export function ProductManager({ showAddForm = true }: { showAddForm?: boolean }
           </div>
           <Field label="Product image"><select value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} className={inputCls}>
             {IMAGES.map((i) => <option key={i} value={i}>{i.split("/").pop()}</option>)}</select></Field>
-          <img src={form.image} alt="Product preview" className="h-36 w-full rounded-xl object-cover" />
+          <img loading="lazy" decoding="async" src={form.image} alt="Product preview" className="h-36 w-full rounded-xl object-cover" />
           <Field label="Description"><textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Features, warranty, what's in the box…" rows={3} className={inputCls} /></Field>
           <Field label="Status"><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as "live" | "draft" })} className={inputCls}>
             <option value="live">Live</option><option value="draft">Draft</option></select></Field>

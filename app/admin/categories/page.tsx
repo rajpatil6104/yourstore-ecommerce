@@ -42,7 +42,7 @@ export default function AdminCategories() {
         <thead><tr><th className={th}>Category</th><th className={th}>Type</th><th className={th}>Products</th><th className={th}>Visible</th><th className={th}>Order</th><th className={th}>Actions</th></tr></thead>
         <tbody>{sorted.map((c) => (
           <tr key={c.id}>
-            <td className={td}><span className="flex items-center gap-3"><img src={c.image} alt="" className="h-10 w-10 rounded-lg object-cover" />
+            <td className={td}><span className="flex items-center gap-3"><img loading="lazy" decoding="async" src={c.image} alt="" className="h-10 w-10 rounded-lg object-cover" />
               <span className={c.parentId ? "pl-2 whitespace-normal" : "font-bold whitespace-normal"}>{c.parentId ? "↳ " : ""}{c.name}</span></span></td>
             <td className={td}>{c.parentId ? `Sub of ${state.categories.find((x) => x.id === c.parentId)?.name}` : "Main"}</td>
             <td className={td}>{state.products.filter((p) => p.categoryId === c.id).length}</td>
@@ -64,7 +64,7 @@ export default function AdminCategories() {
             {state.categories.filter((c) => !c.parentId && c.id !== editId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Category image"><select value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} className={inputCls}>
             {IMAGES.map((i) => <option key={i} value={i}>{i.split("/").pop()}</option>)}</select></Field>
-          <img src={form.image} alt="Category preview" className="h-32 w-full rounded-xl object-cover" />
+          <img loading="lazy" decoding="async" src={form.image} alt="Category preview" className="h-32 w-full rounded-xl object-cover" />
           <label className="flex items-center justify-between font-medium">Show on homepage
             <input type="checkbox" checked={form.showOnHome} onChange={(e) => setForm({ ...form, showOnHome: e.target.checked })} className="h-5 w-5 accent-[#1D4ED8]" /></label>
           <label className="flex items-center justify-between font-medium">Visible in menu

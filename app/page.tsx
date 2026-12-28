@@ -22,7 +22,7 @@ export default function Home() {
     <p className="text-sm text-muted">Categories are managed from Admin — add new ones anytime</p>
     <div className="mt-4 grid grid-cols-4 gap-3 md:gap-4 lg:grid-cols-8">
       {cats.map((c) => <Link key={c.id} href={`/category/${c.slug}`} className="rounded-2xl border border-line bg-white p-3 text-center shadow-sm hover:shadow">
-        <img src={c.image} alt={c.name} className="mx-auto h-14 w-14 rounded-full object-cover md:h-16 md:w-16 lg:h-20 lg:w-20" />
+        <img loading="lazy" decoding="async" src={c.image} alt={c.name} className="mx-auto h-14 w-14 rounded-full object-cover md:h-16 md:w-16 lg:h-20 lg:w-20" />
         <p className="mt-2 text-xs font-bold md:text-sm">{c.name}</p></Link>)}
     </div>
     <div className="mt-10 flex items-end justify-between"><h2 className="text-2xl font-extrabold">Today&apos;s Deals</h2><Link href="/search?q=deal" className="font-semibold text-primary">See all →</Link></div>

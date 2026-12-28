@@ -22,7 +22,7 @@ export default function ProductPage() {
     <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_1.1fr_300px]">
       <div>
         <img src={p.image} alt={p.name} className="aspect-[4/3] w-full rounded-2xl object-cover shadow-sm" />
-        <div className="mt-3 grid grid-cols-4 gap-3">{[0, 1, 2, 3].map((i) => <img key={i} src={p.image} alt="" className={`h-20 w-full rounded-xl object-cover ${i === 0 ? "ring-2 ring-primary" : "opacity-80"}`} />)}</div>
+        <div className="mt-3 grid grid-cols-4 gap-3">{[0, 1, 2, 3].map((i) => <img key={i} src={p.image} alt="" loading="lazy" decoding="async" className={`h-20 w-full rounded-xl object-cover ${i === 0 ? "ring-2 ring-primary" : "opacity-80"}`} />)}</div>
       </div>
       <div>
         <h1 className="text-2xl font-extrabold md:text-3xl">{p.name}</h1>

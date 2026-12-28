@@ -19,7 +19,7 @@ export default function Page() {
     <div className={`${tableWrap} mt-6`}><table className="w-full">
       <thead><tr><th className={th}>Product</th><th className={th}>SKU</th><th className={th}>Stock</th><th className={th}>Status</th><th className={th}>Adjust</th></tr></thead>
       <tbody>{state.products.map((p) => <tr key={p.id}>
-        <td className={td}><span className="flex items-center gap-3"><img src={p.image} alt="" className="h-10 w-10 rounded-lg object-cover" /><b>{p.name}</b></span></td>
+        <td className={td}><span className="flex items-center gap-3"><img loading="lazy" decoding="async" src={p.image} alt="" className="h-10 w-10 rounded-lg object-cover" /><b>{p.name}</b></span></td>
         <td className={td}>{p.sku}</td>
         <td className={`${td} font-bold ${p.stock === 0 ? "text-offer" : p.stock <= 15 ? "text-accent" : ""}`}>{p.stock}</td>
         <td className={td}>{p.stock === 0 ? "Out of Stock" : p.stock <= 15 ? "Low Stock" : "Healthy"}</td>

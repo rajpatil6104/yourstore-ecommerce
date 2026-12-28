@@ -50,7 +50,7 @@ function Inner() {
                   <p className="font-bold">Order #{o.id} • {o.date}</p>
                   <span className={`rounded-md px-3 py-1 text-xs font-bold text-white ${o.status === "Delivered" ? "bg-success" : "bg-primary"}`}>{o.status}</span></div>
                 {o.items.map((i, idx) => <div key={idx} className="mt-3 flex items-center gap-4">
-                  <img src={i.image} alt="" className="h-16 w-16 rounded-xl object-cover" />
+                  <img loading="lazy" decoding="async" src={i.image} alt="" className="h-16 w-16 rounded-xl object-cover" />
                   <p className="flex-1 font-medium">{i.name} × {i.qty}</p><b>{inr(i.price * i.qty)}</b></div>)}
                 <p className="mt-3 text-sm text-muted">Total {inr(o.total)} • {o.payment} • {o.city} {o.pin}</p>
                 <p className="mt-2 font-semibold text-primary">Track Package &nbsp;&nbsp; Buy Again &nbsp;&nbsp; View Invoice</p>

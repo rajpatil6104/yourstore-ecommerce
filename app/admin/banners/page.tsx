@@ -12,7 +12,7 @@ export default function Page() {
     {msg && <p className="mb-4 rounded-xl bg-green-50 p-4 font-medium text-success">{msg}</p>}
     <div className="space-y-4">
       {state.banners.map((b) => <div key={b.id} className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-4 shadow-sm sm:flex-row sm:items-center">
-        <img src={b.image} alt="" className="h-32 w-full rounded-xl object-cover sm:w-72" />
+        <img loading="lazy" decoding="async" src={b.image} alt="" className="h-32 w-full rounded-xl object-cover sm:w-72" />
         <div className="flex-1"><p className="text-lg font-extrabold">{b.title}</p><p className="text-muted">{b.subtitle}</p>
           <span className={`mt-2 inline-block rounded-md px-2 py-1 text-xs font-bold text-white ${b.live ? "bg-success" : "bg-muted"}`}>{b.live ? "Live" : "Draft"}</span></div>
         <div className="flex gap-2">

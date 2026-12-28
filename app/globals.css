@@ -1,5 +1,5 @@
 @tailwind base; @tailwind components; @tailwind utilities;
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-body { background:#F4F7FC; color:#14213D; font-family:Inter,system-ui,sans-serif; }
+html,body{overflow-x:clip;max-width:100%} img,video{max-width:100%} body { background:#F4F7FC; color:#14213D; font-family:Inter,system-ui,sans-serif; }
 .no-scrollbar::-webkit-scrollbar{display:none} .no-scrollbar{scrollbar-width:none}
 input,select,textarea{outline:none} input:focus,select:focus,textarea:focus{border-color:#1D4ED8 !important; box-shadow:0 0 0 3px rgba(29,78,216,.15)}

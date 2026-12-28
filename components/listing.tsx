@@ -40,7 +40,7 @@ export function Listing({ title, subtitle, products }: { title: string; subtitle
   return <Shell>
     <p className="mt-5 text-sm text-muted">Home › {title}</p>
     <h1 className="mt-1 text-3xl font-extrabold">{title}</h1>
-    <p className="text-sm text-muted">{filtered.length} results • {subtitle}</p>
+    <p className="text-sm text-muted">{filtered.length} {filtered.length === 1 ? "result" : "results"} • {subtitle}</p>
     <div className="mt-4 flex gap-3 md:hidden">
       <button onClick={() => setShowFilters(!showFilters)} className="flex-1 rounded-lg bg-white py-2.5 font-semibold text-primary shadow-sm">⛃ Filters</button>
       <select value={sort} onChange={(e) => setSort(e.target.value)} className="flex-1 rounded-lg bg-white px-3 py-2.5 font-semibold shadow-sm">
