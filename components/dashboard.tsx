@@ -1,17 +1,45 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { inr } from "@/lib/types";
 
 export function DashboardShell({ kind, title, children }: { kind: "admin" | "seller"; title: string; children: React.ReactNode }) {
-  const { state, dataSource, dataSourceDetail, syncMessage } = useStore();
+  const { state, dataSource, dataSourceDetail, syncMessage, supabaseOn, authUser, authLoading, signOut } = useStore();
+  const router = useRouter();
   const sourceBadge = dataSource === "supabase"
     ? { label: "● Supabase catalogue", cls: "bg-green-100 text-green-800" }
     : dataSource === "demo-fallback"
       ? { label: "● Demo fallback (DB empty/error)", cls: "bg-amber-100 text-amber-800" }
       : { label: "● Demo/local mode", cls: "bg-gray-100 text-gray-700" };
   const path = usePathname();
+  // Gate: with Supabase configured, admin/seller need a signed-in
+  // admin/seller role. Demo mode (no env) stays open with the demo badge.
+  if (supabaseOn && authLoading) {
+    return <div className="flex min-h-screen items-center justify-center p-6">
+      <p className="font-semibold text-muted">Checking your session…</p></div>;
+  }
+  if (supabaseOn && (!authUser || (authUser.role !== "admin" && authUser.role !== "seller"))) {
+    return <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="w-full max-w-[480px] rounded-3xl border border-line bg-white p-6 text-center shadow-sm md:p-10">
+        <p className="text-4xl">🔒</p>
+        <h1 className="mt-3 text-2xl font-extrabold">{kind === "admin" ? "Admin Panel" : "Seller Dashboard"}</h1>
+        {authUser ? <>
+          <p className="mt-2 text-muted">You are signed in as <b>{authUser.email}</b> with role
+            “{authUser.role}”, which does not have {kind} access.</p>
+          <p className="mt-2 text-sm text-muted">The store owner can promote this account with
+            <code className="mx-1 rounded bg-soft px-1.5 py-0.5">supabase/make-admin.sql</code>.</p>
+          <button onClick={async () => { await signOut(); router.push("/login"); }}
+            className="mt-6 w-full rounded-lg bg-accent py-3.5 font-bold text-ink">Sign out &amp; use another account</button>
+        </> : <>
+          <p className="mt-2 text-muted">Sign in with an admin account to continue.</p>
+          <Link href={`/login?next=/${kind}`}
+            className="mt-6 block w-full rounded-lg bg-accent py-3.5 font-bold text-ink">Sign In</Link>
+        </>}
+        <Link href="/" className="mt-4 block font-semibold text-primary">← Back to store</Link>
+      </div></div>;
+  }
+
   const nav = kind === "admin"
     ? [["▦ Overview", "/admin"], ["▦ Categories", "/admin/categories"], ["📦 Products", "/admin/products"], ["🧾 Orders", "/admin/orders"], ["👥 Customers", "/admin/customers"], ["🏷 Banners & Offers", "/admin/banners"], ["🎟 Coupons", "/admin/coupons"], ["⚙ Settings", "/admin/settings"]]
     : [["▦ Overview", "/seller"], ["📦 Products", "/seller/products"], ["➕ Add Product", "/seller/add-product"], ["🧾 Orders", "/seller/orders"], ["🗄 Inventory", "/seller/inventory"]];
@@ -32,7 +60,11 @@ export function DashboardShell({ kind, title, children }: { kind: "admin" | "sel
           <h1 className="text-xl font-extrabold md:text-2xl">{title}</h1>
           <span className="flex items-center gap-3 text-sm font-medium">
             <span title={dataSourceDetail} className={`rounded-full px-3 py-1 text-xs font-bold ${sourceBadge.cls}`}>{sourceBadge.label}</span>
-            <span className="hidden sm:inline">🔔 👤 Raj ({kind === "admin" ? "Admin" : "Seller"})</span>
+            {supabaseOn && authUser
+              ? <span className="flex items-center gap-2"><span className="hidden max-w-[220px] truncate sm:inline">👤 {authUser.email} ({authUser.role})</span>
+                  <button onClick={async () => { await signOut(); router.push("/login"); }}
+                    className="rounded-lg border-[1.5px] border-line px-3 py-1.5 text-xs font-bold text-offer">Sign Out</button></span>
+              : <span className="hidden sm:inline">👤 Demo ({kind === "admin" ? "Admin" : "Seller"})</span>}
           </span>
         </div>
         {syncMessage && <p className="mx-4 mt-3 rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900 md:mx-8">{syncMessage}</p>}

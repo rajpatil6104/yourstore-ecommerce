@@ -6,7 +6,7 @@ import { useStore } from "@/lib/store";
 import { Shell, ProductCard } from "@/components/ui";
 import { inr } from "@/lib/types";
 function Inner() {
-  const { state, setState } = useStore();
+  const { state, setState, supabaseOn, signOut } = useStore();
   const router = useRouter();
   const initial = useSearchParams().get("tab") === "wishlist" ? "wishlist" : "orders";
   const [tab, setTab] = useState(initial);
@@ -19,7 +19,7 @@ function Inner() {
         {menu.map(([key, label]) => <button key={key} onClick={() => setTab(key)}
           className={`block w-full rounded-lg px-4 py-3 text-left font-semibold ${tab === key ? "bg-soft text-primary" : ""}`}>{label}</button>)}
         {state.user
-          ? <button onClick={() => { setState((s) => ({ ...s, user: null })); router.push("/"); }} className="block w-full rounded-lg px-4 py-3 text-left font-semibold text-offer">↪ Logout</button>
+          ? <button onClick={async () => { if (supabaseOn) await signOut(); else setState((s) => ({ ...s, user: null })); router.push("/"); }} className="block w-full rounded-lg px-4 py-3 text-left font-semibold text-offer">↪ Logout</button>
           : <Link href="/login" className="block rounded-lg px-4 py-3 font-semibold text-primary">Sign In</Link>}
       </aside>
       <section>
@@ -40,7 +40,7 @@ function Inner() {
           {state.wishlist.length === 0 ? <p className="rounded-2xl bg-white p-8 shadow-sm">Your wishlist is empty. Tap ♡ on any product to save it.</p>
             : <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-5">{state.products.filter((p) => state.wishlist.includes(p.id)).map((p) => <ProductCard key={p.id} p={p} />)}</div>}</>}
         {tab === "addresses" && <div className="rounded-2xl bg-white p-6 shadow-sm"><h2 className="text-xl font-extrabold">My Addresses</h2>
-          <p className="mt-3 text-muted">Addresses you enter at checkout are saved with each order. Saved-address book connects with Supabase Auth in Phase 2.</p></div>}
+          <p className="mt-3 text-muted">Addresses you enter at checkout are saved with each order. Saved-address book is coming in a later phase.</p></div>}
         {tab === "coupons" && <div className="rounded-2xl bg-white p-6 shadow-sm"><h2 className="text-xl font-extrabold">Coupons &amp; Offers</h2>
           {state.coupons.filter((c) => c.active).map((c) => <p key={c.id} className="mt-3 rounded-xl bg-soft p-4 font-bold">{c.code} — {c.percent}% off</p>)}</div>}
         {tab === "settings" && <div className="rounded-2xl bg-white p-6 shadow-sm"><h2 className="text-xl font-extrabold">Settings</h2>

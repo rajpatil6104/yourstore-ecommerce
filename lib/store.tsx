@@ -2,7 +2,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { StoreState } from "./types";
 import { seedState } from "./seed";
-import { isSupabaseConfigured } from "./supabase";
+import { getSupabase, isSupabaseConfigured } from "./supabase";
 import { fetchCatalogue, syncCatalogueDiff, type DataSource } from "./supabase-data";
 
 /**
@@ -19,6 +19,15 @@ import { fetchCatalogue, syncCatalogueDiff, type DataSource } from "./supabase-d
  *   change is local-only. Cart/wishlist always stay on this device.
  */
 const KEY = "yourstore-v1";
+export type Role = "customer" | "seller" | "admin";
+export interface AuthUser { id: string; email: string; name: string; role: Role; }
+export interface AuthResult { ok: boolean; message?: string; role?: Role; needsConfirmation?: boolean; }
+const friendlyAuthError = (m: string) =>
+  /invalid login credentials/i.test(m) ? "Wrong email or password. Please check and try again."
+  : /email not confirmed/i.test(m) ? "Your email is not confirmed yet. Open the confirmation link sent to your inbox, then sign in."
+  : /user already registered/i.test(m) ? "An account with this email already exists. Sign in instead."
+  : /password should be at least/i.test(m) ? "Password is too short — use at least 6 characters."
+  : m;
 interface Ctx {
   state: StoreState;
   setState: React.Dispatch<React.SetStateAction<StoreState>>;
@@ -27,6 +36,11 @@ interface Ctx {
   dataSource: DataSource;
   dataSourceDetail: string;
   syncMessage: string;
+  authUser: AuthUser | null;
+  authLoading: boolean;
+  signIn: (email: string, password: string) => Promise<AuthResult>;
+  signUp: (name: string, email: string, password: string) => Promise<AuthResult>;
+  signOut: () => Promise<void>;
 }
 const StoreCtx = createContext<Ctx | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -36,6 +50,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [dataSourceDetail, setDataSourceDetail] = useState(
     isSupabaseConfigured ? "Checking Supabase catalogue…" : "Supabase env vars not set — demo/local mode.");
   const [syncMessage, setSyncMessage] = useState("");
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
+  const authRef = useRef<AuthUser | null>(null);
+  authRef.current = authUser;
   const stateRef = useRef(state);
   stateRef.current = state;
   const suppressSync = useRef(true); // initial localStorage + Supabase loads are not "edits"
@@ -46,7 +64,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     stateRef.current = next;
     setStateRaw(next);
     if (!suppressSync.current && isSupabaseConfigured) {
-      syncCatalogueDiff(prev, next).then((res) => {
+      syncCatalogueDiff(prev, next, authRef.current ? { email: authRef.current.email, role: authRef.current.role } : null).then((res) => {
         if (res) {
           setSyncMessage(res.message);
           (res.ok ? console.info : console.warn)("[YourStore Supabase]", res.message);
@@ -55,11 +73,82 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // --- Supabase Auth: session + own profile (role) -------------------------
+  const loadProfile = useCallback(async (id: string, email: string, fallbackName: string): Promise<AuthUser> => {
+    const sb = getSupabase();
+    let profile: { name?: string | null; email?: string | null; role?: string | null } | null = null;
+    if (sb) {
+      const { data } = await sb.from("profiles").select("name,email,role").eq("id", id).maybeSingle();
+      profile = data;
+      if (!profile) {
+        // First login: create own profile as customer (RLS insert-own-as-customer).
+        const { data: inserted } = await sb.from("profiles")
+          .insert({ id, email, name: fallbackName || null, role: "customer" })
+          .select("name,email,role").maybeSingle();
+        profile = inserted ?? { name: fallbackName, email, role: "customer" };
+      }
+    }
+    const role: Role = profile?.role === "admin" || profile?.role === "seller" ? profile.role : "customer";
+    return { id, email: profile?.email || email, name: profile?.name || fallbackName || email.split("@")[0], role };
+  }, []);
+
+  const applyAuth = useCallback((u: AuthUser | null) => {
+    setAuthUser(u);
+    // Keep state.user in sync for header/account/checkout prefill.
+    const next = { ...stateRef.current, user: u ? { name: u.name, email: u.email } : null };
+    stateRef.current = next; setStateRaw(next);
+  }, []);
+
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb) { setAuthLoading(false); return; }
+    let cancelled = false;
+    const handle = async (user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null) => {
+      if (!user) { if (!cancelled) { applyAuth(null); setAuthLoading(false); } return; }
+      const u = await loadProfile(user.id, user.email ?? "", String(user.user_metadata?.name ?? ""));
+      if (!cancelled) { applyAuth(u); setAuthLoading(false); }
+    };
+    sb.auth.getSession().then(({ data }) => handle(data.session?.user ?? null)).catch(() => { if (!cancelled) setAuthLoading(false); });
+    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => { void handle(session?.user ?? null); });
+    return () => { cancelled = true; sub.subscription.unsubscribe(); };
+  }, [applyAuth, loadProfile]);
+
+  const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
+    const sb = getSupabase();
+    if (!sb) return { ok: false, message: "Supabase is not configured — demo login only." };
+    const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+    if (error || !data.user) return { ok: false, message: friendlyAuthError(error?.message ?? "Sign in failed.") };
+    const u = await loadProfile(data.user.id, data.user.email ?? email, String(data.user.user_metadata?.name ?? ""));
+    applyAuth(u);
+    return { ok: true, role: u.role };
+  }, [applyAuth, loadProfile]);
+
+  const signUp = useCallback(async (name: string, email: string, password: string): Promise<AuthResult> => {
+    const sb = getSupabase();
+    if (!sb) return { ok: false, message: "Supabase is not configured — demo login only." };
+    const { data, error } = await sb.auth.signUp({
+      email: email.trim(), password, options: { data: { name: name.trim() } },
+    });
+    if (error) return { ok: false, message: friendlyAuthError(error.message) };
+    if (!data.session || !data.user) {
+      return { ok: true, needsConfirmation: true, message: "Account created. Confirm your email using the link we sent, then sign in." };
+    }
+    const u = await loadProfile(data.user.id, data.user.email ?? email, name.trim());
+    applyAuth(u);
+    return { ok: true, role: u.role };
+  }, [applyAuth, loadProfile]);
+
+  const signOut = useCallback(async () => {
+    const sb = getSupabase();
+    if (sb) await sb.auth.signOut().catch(() => { /* still clear locally */ });
+    applyAuth(null);
+  }, [applyAuth]);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
-        const parsed = { ...seedState, ...JSON.parse(raw) };
+        const parsed = { ...seedState, ...JSON.parse(raw), ...(isSupabaseConfigured ? { user: null } : {}) };
         stateRef.current = parsed;
         setStateRaw(parsed);
       }
@@ -100,7 +189,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (ready) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } }, [state, ready]);
   const value = useMemo(() => ({
     state, setState, ready, supabaseOn: isSupabaseConfigured, dataSource, dataSourceDetail, syncMessage,
-  }), [state, setState, ready, dataSource, dataSourceDetail, syncMessage]);
+    authUser, authLoading, signIn, signUp, signOut,
+  }), [state, setState, ready, dataSource, dataSourceDetail, syncMessage, authUser, authLoading, signIn, signUp, signOut]);
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }
 export function useStore() {

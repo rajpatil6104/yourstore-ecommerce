@@ -1,7 +1,8 @@
 -- YourStore e-commerce — Supabase schema (Phase 1)
 -- Run this in Supabase Dashboard → SQL Editor after creating a project.
--- Admin access: set a user's role with
---   update public.profiles set role = 'admin' where id = '<auth-user-uuid>';
+-- Admin access: run supabase/auth-hardening.sql, create the user in
+-- Dashboard → Authentication → Users (auto-confirm), then run
+-- supabase/make-admin.sql with that email.
 -- RLS: public can read live catalogue; only admins can write catalogue/settings;
 -- customers can read/create only their own orders.
 
@@ -130,8 +131,32 @@ create policy "admin write banners" on public.banners for all using (public.is_a
 create policy "admin write coupons" on public.coupons for all using (public.is_admin()) with check (public.is_admin());
 create policy "admin write settings" on public.settings for all using (public.is_admin()) with check (public.is_admin());
 
--- Profiles: users see/edit their own; admins see all
-create policy "own profile" on public.profiles for all using (id = auth.uid() or public.is_admin()) with check (id = auth.uid() or public.is_admin());
+-- Profiles (hardened — see supabase/auth-hardening.sql): users read/edit
+-- their own row but can NEVER change their own role; admins manage all.
+create policy "profiles select own or admin" on public.profiles
+  for select using (id = auth.uid() or public.is_admin());
+create policy "profiles insert own as customer" on public.profiles
+  for insert with check ((id = auth.uid() and role = 'customer') or public.is_admin());
+create policy "profiles update own" on public.profiles
+  for update using (id = auth.uid()) with check (id = auth.uid());
+create policy "profiles admin all" on public.profiles
+  for all using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.prevent_role_escalation()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.role is distinct from old.role
+     and auth.uid() is not null
+     and not public.is_admin() then
+    raise exception 'Role changes are admin-only';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_prevent_role_escalation on public.profiles;
+create trigger profiles_prevent_role_escalation
+  before update on public.profiles
+  for each row execute function public.prevent_role_escalation();
 
 -- Orders: customers create + read their own; admins manage all.
 -- Guest COD checkout inserts with customer_id null are allowed in Phase 1;

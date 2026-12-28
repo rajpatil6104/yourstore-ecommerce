@@ -9,10 +9,10 @@ import type { Banner, Category, Coupon, Order, Product, Settings, StoreState } f
  * configured, errors, or the catalogue tables are still empty (seed.sql not
  * run yet), the caller keeps the demo seed so the site never breaks.
  *
- * Writes: admin/seller catalogue changes are attempted against Supabase.
- * Until admin login (Supabase Auth + profiles.role='admin') is connected,
- * RLS will reject anonymous writes — that is expected and reported honestly;
- * the change stays local-only. RLS policies are NOT weakened for this.
+ * Writes: admin/seller catalogue changes are attempted against Supabase
+ * using the signed-in session. RLS accepts them only for profiles with
+ * role admin/seller; anonymous/customer writes are rejected and reported
+ * honestly (local-only). RLS policies are NOT weakened for this.
  *
  * Orders: guest COD checkout inserts into orders + order_items with
  * customer_id = null (allowed by the "create orders" policy). The order id
@@ -147,7 +147,7 @@ const changed = <T,>(a: T | undefined, b: T) => JSON.stringify(a) !== JSON.strin
  * changed or Supabase is not configured. Never throws; RLS rejections are
  * reported so the UI can say the change is local-only until admin login.
  */
-export async function syncCatalogueDiff(prev: StoreState, next: StoreState): Promise<{ ok: boolean; message: string } | null> {
+export async function syncCatalogueDiff(prev: StoreState, next: StoreState, auth?: { email: string; role: string } | null): Promise<{ ok: boolean; message: string } | null> {
   const sb = getSupabase();
   if (!sb) return null;
   const ops: PromiseLike<{ error: { message: string } | null }>[] = [];
@@ -249,9 +249,14 @@ export async function syncCatalogueDiff(prev: StoreState, next: StoreState): Pro
     const failed = results.map((r, i) => ({ r, label: labels[i] })).filter(({ r }) => r.error);
     if (!failed.length) return { ok: true, message: `Saved to Supabase: ${labels.join(", ")}.` };
     const first = failed[0];
+    const why = !auth
+      ? "You are not signed in — sign in with an admin account at /login, then make the change again."
+      : auth.role === "admin" || auth.role === "seller"
+        ? `You are signed in as ${auth.email} (${auth.role}), so this is unexpected — check the profiles role / RLS policies in Supabase.`
+        : `You are signed in as ${auth.email} with role "${auth.role}" — catalogue writes need an admin/seller role. Ask the store owner to promote this account (supabase/make-admin.sql).`;
     return {
       ok: false,
-      message: `Change saved on this device only — Supabase rejected ${first.label} (${first.r.error!.message}). Catalogue writes need admin login (Supabase Auth) to be connected; until then they stay local.`,
+      message: `Change saved on this device only — Supabase rejected ${first.label} (${first.r.error!.message}). ${why}`,
     };
   } catch (e) {
     return { ok: false, message: `Change saved on this device only — Supabase write failed (${e instanceof Error ? e.message : "network error"}).` };
